@@ -1,0 +1,18 @@
+# Dependencias
+node_modules/
+
+# Entornos locales (no versionar secretos)
+.env
+.env.local
+.env.*.local
+
+# Herramientas / OS
+.DS_Store
+Thumbs.db
+
+# Logs y temporales comunes
+*.log
+.npm-cache/
+
+# Referencia local de catálogo de reglas (si se clona en este repo)
+CURSORRULES/reference/

@@ -1,0 +1,20 @@
+{
+  auto_https on
+}
+
+{$EDGE_DOMAIN} {
+  encode zstd gzip
+
+  @health path /healthz
+  reverse_proxy @health {$EDGE_UPSTREAM_HOST}:{$EDGE_UPSTREAM_PORT}
+
+  # Protección opcional por Basic Auth (además de PROXY_API_KEY):
+  # 1) Define EDGE_BASIC_AUTH_BCRYPT en .env
+  # 2) Descomenta bloque "basicauth"
+  #
+  # basicauth {
+  #   usuario {$EDGE_BASIC_AUTH_BCRYPT}
+  # }
+
+  reverse_proxy /v1/* {$EDGE_UPSTREAM_HOST}:{$EDGE_UPSTREAM_PORT}
+}

@@ -1,0 +1,20 @@
+# Uso desde la raíz del repo o desde esta carpeta (rutas relativas):
+#   cd proyectos/ollama_cursor_local
+#   docker compose --env-file .env up -d
+#
+# GPU opcional (NVIDIA en Linux/WSL2 con soporte): ver docker-compose.gpu.yml
+
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama_cursor_local
+    restart: unless-stopped
+    ports:
+      - "${OLLAMA_HOST_PORT:-11434}:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    environment:
+      OLLAMA_ORIGINS: "${OLLAMA_ORIGINS:-*}"
+
+volumes:
+  ollama_data:

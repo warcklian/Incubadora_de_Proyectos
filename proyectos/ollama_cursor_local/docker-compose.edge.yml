@@ -1,0 +1,31 @@
+# Stack de borde HTTPS para API directa en Cursor (sin VPS).
+# Uso (desde proyectos/ollama_cursor_local):
+#   docker compose -f docker-compose.yml -f docker-compose.proxy.yml -f docker-compose.edge.yml --env-file .env up -d --build
+#
+# Requisitos previos:
+# - Dominio/DDNS apuntando a tu IP pública.
+# - Port-forward en router: 80->80 y 443->443 hacia este host.
+
+services:
+  edge_caddy:
+    image: caddy:2.8
+    container_name: ollama_edge_caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      EDGE_DOMAIN: "${EDGE_DOMAIN:-localhost}"
+      EDGE_UPSTREAM_HOST: "${EDGE_UPSTREAM_HOST:-openai_proxy}"
+      EDGE_UPSTREAM_PORT: "${EDGE_UPSTREAM_PORT:-8080}"
+      EDGE_BASIC_AUTH_BCRYPT: "${EDGE_BASIC_AUTH_BCRYPT:-}"
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - openai_proxy
+
+volumes:
+  caddy_data:
+  caddy_config:

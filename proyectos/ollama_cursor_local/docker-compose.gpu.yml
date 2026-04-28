@@ -1,0 +1,17 @@
+# Combinar con el compose base para exponer GPU al contenedor (si el motor lo soporta):
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml --env-file .env up -d
+#
+# Requisitos típicos: NVIDIA Container Toolkit en Linux, o Docker Desktop + WSL2 con GPU.
+# Si el arranque falla por "devices", omite este archivo: Ollama seguirá en CPU.
+
+services:
+  ollama:
+    environment:
+      NVIDIA_VISIBLE_DEVICES: "${NVIDIA_VISIBLE_DEVICES:-all}"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

@@ -1,0 +1,8 @@
+# Ollama_Cursor_Local — convenciones al extraer el proyecto
+
+- Idioma de documentación y commits: español salvo acuerdo en equipo.
+- Rutas y comandos: expresar siempre relativas a la raíz del repo o a `proyectos/ollama_cursor_local/`; no hardcodear unidades ni usuarios de Windows.
+- Secretos: no versionar `.env`; mantener `.env.example` al día con variables nuevas sin valores sensibles.
+- VRAM: no fijar megabytes en el compose; documentar elección de modelo/cuantización en el plan o README.
+- Cambios en Docker: probar `docker compose config` antes de subir; documentar flags GPU en README si se toca `docker-compose.gpu.yml`.
+- Proxy Python: cualquier cambio en rutas `/v1` o cabeceras debe revisarse con Ollama real; documentar limites con el editor Cursor en `docs/Proxy_Python_Cursor_y_red.md`.
