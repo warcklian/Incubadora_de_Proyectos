@@ -63,7 +63,7 @@ function Test-HayRepoGitLocal {
 }
 
 function Test-HayRemoteOrigin {
-    & git remote get-url origin 2>$null | Out-Null
+    cmd /c "git remote get-url origin >NUL 2>NUL"
     return ($LASTEXITCODE -eq 0)
 }
 
