@@ -188,7 +188,7 @@ function Invoke-PrimeraPublicacion {
             Invoke-Git -Argumentos @("remote", "set-url", "origin", $remoteEsperado)
         }
         else {
-            & gh repo view $repoSlug *> $null
+            cmd /c "gh repo view $repoSlug >NUL 2>NUL"
             $repoRemotoExiste = ($LASTEXITCODE -eq 0)
 
             if ($repoRemotoExiste) {
