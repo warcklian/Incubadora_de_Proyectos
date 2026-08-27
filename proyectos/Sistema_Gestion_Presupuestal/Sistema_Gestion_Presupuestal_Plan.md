@@ -1,10 +1,10 @@
 # Plan maestro — Sistema de Gestión Presupuestal
 
-**Última actualización:** 2026-08-27 (decisiones D2/D4 + intento de lectura Oficios)  
-**Carpeta del proyecto:** `proyectos/Sistema_Gestion_Presupuestal/`  
+**Última actualización:** 2026-08-27 (portabilidad de rutas + Oficios como referencia local en extracción)  
+**Carpeta del proyecto (en incubadora):** `proyectos/Sistema_Gestion_Presupuestal/`  
 **Nombre de producto:** Sistema de Gestión Presupuestal  
-**Estado del plan:** incubación — handoff frontend (mock) con decisiones de dominio cerradas parcialmente; **Oficios sigue bloqueante para puertos/stack**.  
-**Proyecto de referencia (solo lectura, no modificar):** ruta indicada por el usuario `D:\CODE\Sistema_Gestion_Oficios`. Revisión 2026-08-27 en agente cloud: **ruta no accesible** (sin montaje de `D:`, sin copia en `/workspace` ni volúmenes CIFS/SMB). Ver §5.5.
+**Estado del plan:** incubación / **solo planificación**. El código se implementará en **otro agente/workspace** tras extraer el proyecto.  
+**Proyecto de referencia:** `Sistema_Gestion_Oficios` — solo consulta, **nunca modificar**. En el equipo del usuario suele vivir junto a otros repos bajo una carpeta de código (ejemplo local no versionado: `D:\CODE\Sistema_Gestion_Oficios`). Esa ruta de máquina **no** se usa como ruta fija del producto ni se espera montarla en la incubadora cloud.
 
 ---
 
@@ -128,15 +128,27 @@ Siempre debe verse en cabecera o panel de totales: **Autorizado / Modificado / C
 
 ### Supuestos de entorno
 
-- Mismo servidor físico/VM que `Sistema_Gestion_Oficios` → **puertos, nombres de servicio Docker, bases de datos y rutas de proxy no deben colisionar**.
-- Cliente: navegador moderno (Chrome/Edge/Firefox); uso intensivo de tablas.
-- Moneda: MXN (formato `es-MX`).
-- Ejercicio fiscal anual (p. ej. 2026) como filtro global.
-- Rutas y configs **portables** (relativas al repo / variables de entorno); sin rutas absolutas de máquina en artefactos versionados.
+- Este workspace de incubadora es **solo planificación** (plan maestro). Desarrollo = proyecto **extraído** a otro agente/carpeta raíz.
+- En producción/dev del servidor compartido, SGP y `Sistema_Gestion_Oficios` pueden coexistir → **puertos, nombres Docker, BD y paths de proxy distintos**.
+- Cliente: navegador moderno; uso intensivo de tablas.
+- Moneda: MXN (`es-MX`).
+- Ejercicio fiscal anual como filtro global.
 
-### Bloqueante de referencia
+### Portabilidad de rutas (obligatorio en el repo de producto)
 
-- [ ] **Contrastar** stack, puertos, auth, layout y patrones reutilizables de `Sistema_Gestion_Oficios` en el equipo local (solo lectura). Documentar hallazgos en la sección 5 de este plan antes de fijar puertos definitivos en el repo de producto.
+| Prohibido en artefactos versionados | Obligatorio |
+|-------------------------------------|-------------|
+| Rutas absolutas de máquina (`D:\CODE\...`, `/home/usuario/...`) | Raíz del repo vía `__file__` / `Path`, config del job o cwd del proyecto |
+| Anclar lógica a un path padre fijo fuera del repo | Rutas **relativas** al repo (`catalogos/...`, `data/...`) |
+| Asumir que Oficios está siempre en `D:\CODE\...` | Resolver referencia Oficios solo en **dev local** vía env documentada (ej. `SGO_REF_DIR`) o convención de carpeta hermana, **sin** commitear la ruta del equipo |
+
+Cadena de resolución sugerida (implementación fuera de incubadora): config explícita → relativo al archivo que referencia → variable de entorno opcional → fallback documentado con WARN.  
+Ejemplo de documentación en `.env.example` (sin valor de máquina real): `SGO_REF_DIR=` vacío = “no consultar Oficios”; el desarrollador la apunta en su entorno local si quiere contrastar patrones.
+
+### Consulta a Oficios (cuándo y dónde)
+
+- [ ] **En el agente de desarrollo** (tras extraer SGP), con Oficios visible en el disco local del equipo, contrastar stack/puertos/auth/layout **en solo lectura** y volcar hallazgos a §5.3 de este plan (o al plan ya copiado en el repo de producto).
+- [ ] La incubadora **no** requiere montar ni clonar Oficios para dar por válido el plan de dominio/UI.
 
 ---
 
@@ -184,13 +196,15 @@ Contabilidad armonizada completa, ingresos, nómina, compras end-to-end, banca, 
 
 | Regla | Detalle |
 |-------|---------|
-| Referencia | Solo consulta para **replicar** lo útil (auth, layout, Docker, scripts, convenciones). |
+| Alcance | Solo **referencia de consulta** para replicar lo útil (auth, layout, Docker, scripts, convenciones). |
 | Prohibido | Modificar cualquier archivo de `Sistema_Gestion_Oficios`. |
 | Coexistencia | Puertos host, nombres de contenedor, DB name, volúmenes y reverse-proxy paths distintos. |
+| Dónde consultar | En el **equipo local / agente de desarrollo** tras extraer SGP; **no** es dependencia de la incubadora cloud. |
+| Cómo referenciar | Nombre del proyecto + env opcional (`SGO_REF_DIR`); **nunca** hardcodear `D:\CODE\...` en el repo de SGP. |
 
-### 5.2 Propuesta de stack (provisional hasta contrastar Oficios)
+### 5.2 Propuesta de stack (provisional hasta contrastar Oficios en desarrollo)
 
-Si Oficios usa **React + Vite + FastAPI + PostgreSQL** (patrón frecuente en el ecosistema del equipo), SGP debería **espejar** ese stack con puertos distintos. Hasta confirmar:
+Si Oficios usa **React + Vite + FastAPI + PostgreSQL** (patrón frecuente), SGP debería **espejar** ese stack con puertos distintos. Hasta confirmar en el agente de desarrollo:
 
 | Capa | Propuesta provisional | Alternativa |
 |------|----------------------|-------------|
@@ -202,41 +216,33 @@ Si Oficios usa **React + Vite + FastAPI + PostgreSQL** (patrón frecuente en el 
 | BD (fase 2) | PostgreSQL (DB `sgp` distinta de Oficios) | — |
 | Contenedores | Docker Compose propio | Nombres `sgp-*` |
 
-### 5.3 Matriz de puertos (plantilla — ajustar al inventariar Oficios)
+### 5.3 Matriz de puertos (plantilla — completar al consultar Oficios en local)
 
-| Servicio | Oficios (rellenar al consultar) | SGP propuesto (evitar colisión) |
+| Servicio | Oficios (rellenar en desarrollo) | SGP propuesto (evitar colisión) |
 |----------|----------------------------------|----------------------------------|
-| Frontend dev | _(pendiente)_ | `5174` (si Oficios usa 5173) |
+| Frontend dev | _(pendiente de inventario local)_ | `5174` (si Oficios usa 5173) |
 | Backend API | _(pendiente)_ | `8001` (si Oficios usa 8000) |
 | PostgreSQL host | _(pendiente)_ | `5433` (si Oficios usa 5432) |
-| Proxy / Caddy path | _(pendiente)_ | `/sgp/` o host `sgp.local` |
+| Proxy / Caddy path | _(pendiente)_ | `/sgp/` o host virtual distinto |
 
-Variables en `.env.example` del repo de producto (fase implementación), nunca rutas `D:\...` en código.
+Variables en `.env.example` del repo de producto: solo nombres y ejemplos genéricos; **sin** rutas absolutas de un disco concreto.
 
-### 5.4 Qué reutilizar de Oficios (checklist de extracción de patrones)
+### 5.4 Qué reutilizar de Oficios (checklist — agente de desarrollo)
 
-Cuando exista copia de solo lectura:
+Con Oficios abierto en solo lectura en la máquina donde se desarrolla:
 
 - [ ] Leer `docker-compose`, `.env.example`, README: puertos y servicios.
 - [ ] Auth/sesión/JWT/cookies: reutilizar **enfoque**, no compartir secretos.
 - [ ] Layout shell (sidebar, topbar, tipografía): adaptar marca SGP.
 - [ ] Componentes de tabla, modales, toasts, formularios.
-- [ ] Scripts de arranque Windows/Linux.
+- [ ] Scripts de arranque Windows/Linux (rutas relativas / env).
 - [ ] Convención de logs y errores API.
 - [ ] Política CORS y orígenes permitidos (añadir origen SGP).
 
-### 5.5 Intento de consulta `D:\CODE\Sistema_Gestion_Oficios` (2026-08-27)
+### 5.5 Nota sobre la incubadora y rutas locales del equipo
 
-| Comprobación | Resultado |
-|--------------|-----------|
-| Ruta Windows `D:\CODE\Sistema_Gestion_Oficios` | No resoluble en el contenedor cloud |
-| Montajes `/mnt/d`, `/d`, CIFS/SMB hacia CODE | No presentes |
-| Copia bajo `/workspace` u home del agente | No encontrada |
-| Repos públicos del owner con ese nombre exacto | No localizado como fuente sustituta |
-
-**Conclusión:** no hay contexto técnico de Oficios (stack, puertos, auth, layout) hasta que el usuario exponga la carpeta en solo lectura (agente local, zip, o pegado de `docker-compose` / `.env.example` / README). **No se ha modificado ni intentado escribir** en Oficios.
-
-**Acción pedida al usuario:** ver solicitud de setup del entorno (montar/adjuntar Oficios).
+La mención `D:\CODE\Sistema_Gestion_Oficios` es **contexto del equipo del usuario** (dónde suele tener el repo hermano), no una ruta del producto ni un requisito de montaje en cloud.  
+Este entorno de incubación **no implementa** ni necesita acceder a ese disco: el handoff es el plan; la consulta a Oficios ocurre al desarrollar SGP en otro workspace.
 
 ---
 
@@ -580,9 +586,9 @@ Criterio: al abrir la app, en ≤ 3 clics se ve la cascada B1→B2→B3 con tota
 
 ### 11.1 Extracción
 
-1. Copiar solo este plan a un workspace nuevo `Sistema_Gestion_Presupuestal/` (raíz de producto).  
-2. Abrir sesión de implementación **sin** la regla de incubadora.  
-3. Tener Oficios en disco **solo para lectura** y completar sección 5.3.
+1. Copiar/extraer solo este plan (carpeta del proyecto) a un workspace nuevo cuya raíz sea `Sistema_Gestion_Presupuestal/` (u otro nombre de carpeta local; el código no debe depender del path absoluto).  
+2. Abrir sesión de **implementación** en ese workspace (sin regla de incubadora).  
+3. En esa máquina, consultar Oficios en solo lectura (ruta local del equipo o `SGO_REF_DIR`) y completar §5.3.
 
 ### 11.2 Checklist Fase 1 — Frontend
 
@@ -667,7 +673,7 @@ Criterio: al abrir la app, en ≤ 3 clics se ve la cascada B1→B2→B3 con tota
 
 | Riesgo | Impacto | Mitigación |
 |--------|---------|------------|
-| Oficios no consultado aún (ruta `D:\CODE\...` inaccesible en cloud) | Colisión de puertos / stack divergente | §5.5 + exponer Oficios en solo lectura |
+| Oficios aún no inventariado en el workspace de desarrollo | Posible colisión de puertos al desplegar juntos | Completar §5.3 en el agente de desarrollo (solo lectura); no hardcodear ruta de máquina |
 | Ambigüedad “Compromiso” vs “Comprometido” | Columnas confusas | Folio = Compromiso; monto = Comprometido (§7.1) |
 | Alcance CONAC creep (estados financieros oficiales) | Retraso | Clave CONAC sí; pólizas/estados oficiales fuera de MVP (§1) |
 | Dos modos de pago simultáneos | Complejidad UX / auditoría | Ambos on + default `cadena_clc` + filtro reportes (§7.2.1); prevalente pendiente |
@@ -689,7 +695,7 @@ Criterio: al abrir la app, en ≤ 3 clics se ve la cascada B1→B2→B3 con tota
 
 | # | Decisión | Opciones | Criterio de cierre |
 |---|----------|----------|--------------------|
-| D1 | Stack exacto | Espejo Oficios vs provisional §5.2 | Tras lectura Oficios (§5.5) |
+| D1 | Stack exacto | Espejo Oficios vs provisional §5.2 | Tras consultar Oficios **en el agente de desarrollo** |
 | D2b | Modo de pago **prevalente** (default institucional definitivo) | `cadena_clc` / `pago_directo` / seguir dual | Consulta operativa posterior; no quitar el otro modo sin acuerdo |
 | D3 | Fórmula de disponible | modificado−comprometido vs otras | Contador/área usuaria |
 | D5 | ¿Auth compartida SSO con Oficios o login separado? | Separado MVP / SSO después | Seguridad y operación |
@@ -699,30 +705,31 @@ Criterio: al abrir la app, en ≤ 3 clics se ve la cascada B1→B2→B3 con tota
 
 ## 16. Extracción y continuidad
 
-1. Este archivo es la fuente de verdad de planificación.  
-2. Extraer carpeta `Sistema_Gestion_Presupuestal/` (con este plan) a workspace de producto.  
-3. Implementar **solo Fase 1** hasta que el usuario congele columnas/pantallas.  
-4. Actualizar este mismo `Sistema_Gestion_Presupuestal_Plan.md` en el repo de producto cuando cambien decisiones.  
-5. Crear `Indice.md` del producto en el bootstrap de implementación (no obligatorio en incubadora).
+1. Este archivo es la fuente de verdad de **planificación** en incubadora.  
+2. **Extraer** `Sistema_Gestion_Presupuestal/` (con este plan) a un workspace de producto independiente (otra carpeta/agente). La raíz del producto puede vivir en cualquier unidad/carpeta del equipo; **nada del código debe depender** de dónde esté clonado.  
+3. En ese agente de desarrollo: consultar Oficios en solo lectura (ruta local del equipo o `SGO_REF_DIR`), completar §5.3, e implementar **Fase 1 frontend**.  
+4. Actualizar este mismo `Sistema_Gestion_Presupuestal_Plan.md` **dentro del repo de producto** cuando cambien decisiones.  
+5. Crear `Indice.md` del producto en el bootstrap de implementación.
 
 ### Checklist de completitud del plan (handoff)
 
 - [x] Objetivo y no-objetivos  
 - [x] Investigación de dominio con referencias  
 - [x] Actores y supuestos  
+- [x] Portabilidad de rutas (sin paths absolutos de máquina en el producto)  
 - [x] Fases y MVP  
-- [x] Stack provisional + política Oficios  
+- [x] Stack provisional + política Oficios (consulta en desarrollo, no en incubadora)  
 - [x] Arquitectura UI 3 bloques  
 - [x] Contratos de datos y validaciones  
 - [x] Columnas por bloque  
 - [x] Criterios de aceptación medibles  
 - [x] Orden de implementación anidado  
 - [x] Verificación  
-- [x] Riesgos y decisiones (D2/D4 cerradas; Oficios/D1 pendientes)  
-- [ ] Puertos reales de Oficios inventariados (bloqueante §5.3 / §5.5)  
+- [x] Riesgos y decisiones (D2/D4 cerradas)  
+- [ ] Puertos reales de Oficios inventariados (**en el agente de desarrollo**, §5.3)  
 
 ---
 
 ## 17. Resumen ejecutivo para el chat / stakeholders
 
-El **Sistema de Gestión Presupuestal** usa tres tablas en cascada (autorizado → compromiso → detalle de gasto), **clave CONAC por segmentos**, y **dos modos de pago** (`cadena_clc` y `pago_directo`) hasta definir cuál prevalece. Frontend mock primero; backend después. Oficios es solo referencia: la ruta `D:\CODE\Sistema_Gestion_Oficios` **no es legible desde este agente cloud**, así que stack/puertos siguen provisionales. Implementación de código: fuera de incubadora.
+El **Sistema de Gestión Presupuestal** se planifica aquí y se **desarrolla fuera** de la incubadora. Tres bloques en cascada, clave CONAC, modos `cadena_clc` + `pago_directo`. Oficios es referencia local del equipo (solo lectura); no se monta en cloud ni se graban rutas `D:\...` en el repo. Stack/puertos se cierran al implementar junto a Oficios en el workspace de producto.
