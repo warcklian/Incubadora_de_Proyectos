@@ -44,8 +44,10 @@
 │   │   └── Curso_Practico_Multi_Lenguaje_Plan.md — Plan maestro curso adaptable por lenguaje/tecnologia (perfiles, arcos, SQL/HTML/shaders/ASM).
 │   ├── curso_mql5/
 │   │   └── Curso_Mql5_Plan.md — Plan maestro del curso practico de MQL5 (EAs, backtesting, optimizacion y riesgo).
-│   └── control_mascotas/
-│       └── Control_Mascotas_Plan.md — Plan maestro de plataforma de control de mascotas con app movil, panel desktop y rutas de recogida/entrega.
+│   ├── control_mascotas/
+│   │   └── Control_Mascotas_Plan.md — Plan maestro de plataforma de control de mascotas con app movil, panel desktop y rutas de recogida/entrega.
+│   └── Sistema_Gestion_Presupuestal/
+│       └── Sistema_Gestion_Presupuestal_Plan.md — Plan maestro: partidas, 3 bloques (autorizado / compromiso / detalle de gasto), frontend-first; Oficios solo lectura.
 └── agent-transcripts/ — Historial de conversaciones del agente.
 ```
 
@@ -57,11 +59,12 @@
 - Curso multi-lenguaje (meta + perfiles): `proyectos/curso_practico_multi_lenguaje/Curso_Practico_Multi_Lenguaje_Plan.md`
 - Curso MQL5 practico: `proyectos/curso_mql5/Curso_Mql5_Plan.md`
 - Control de mascotas (movil + desktop + rutas): `proyectos/control_mascotas/Control_Mascotas_Plan.md`
+- Sistema de Gestion Presupuestal: `proyectos/Sistema_Gestion_Presupuestal/Sistema_Gestion_Presupuestal_Plan.md`
 
 ## Ultima revision
 
-- Fecha: 2026-04-26
-- Alcance: inventario de raiz y proyectos activos (incluye `control_mascotas`, `curso_practico_multi_lenguaje` y `curso_mql5`) con rutas de entrada.
+- Fecha: 2026-08-27
+- Alcance: alta de semilla `Sistema_Gestion_Presupuestal` (plan maestro frontend-first, 3 bloques presupuestales).
 
 ## Pendiente de profundizar
 
