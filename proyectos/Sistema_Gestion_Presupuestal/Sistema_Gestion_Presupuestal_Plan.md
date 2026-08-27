@@ -1,10 +1,10 @@
 # Plan maestro — Sistema de Gestión Presupuestal
 
-**Última actualización:** 2026-08-27  
+**Última actualización:** 2026-08-27 (decisiones D2/D4 + intento de lectura Oficios)  
 **Carpeta del proyecto:** `proyectos/Sistema_Gestion_Presupuestal/`  
 **Nombre de producto:** Sistema de Gestión Presupuestal  
-**Estado del plan:** incubación — listo para handoff de **fase frontend (mock)**; backend pendiente de cierre de contratos UI.  
-**Proyecto de referencia (solo lectura, no modificar):** `Sistema_Gestion_Oficios` (ruta local del equipo: `D:\CODE\Sistema_Gestion_Oficios`). En este entorno cloud **no estaba montado**; la sección de stack/puertos incluye supuestos y un ítem bloqueante de contrastación.
+**Estado del plan:** incubación — handoff frontend (mock) con decisiones de dominio cerradas parcialmente; **Oficios sigue bloqueante para puertos/stack**.  
+**Proyecto de referencia (solo lectura, no modificar):** ruta indicada por el usuario `D:\CODE\Sistema_Gestion_Oficios`. Revisión 2026-08-27 en agente cloud: **ruta no accesible** (sin montaje de `D:`, sin copia en `/workspace` ni volúmenes CIFS/SMB). Ver §5.5.
 
 ---
 
@@ -73,11 +73,11 @@ Regla de oro de **control de fondos**: no permitir compromiso o pago que exceda 
 
 | Área | Características frecuentes | ¿MVP SGP? |
 |------|----------------------------|-----------|
-| Catálogo presupuestal | Clave presupuestal (admin/funcional/objeto del gasto), ejercicio fiscal, UR | Sí (simplificado) |
+| Catálogo presupuestal | Clave presupuestal CONAC (admin/funcional/programática/objeto del gasto, etc.), ejercicio fiscal, UR | Sí (**estructura CONAC**, no código interno suelto) |
 | Autorizado / modificado | Carga inicial, ampliaciones, reducciones, transferencias | Sí (autorizado + adecuaciones básicas) |
 | Disponibilidad | Cálculo en tiempo real, bloqueo por sobregiro | Sí |
 | Compromisos | Contratos, pedidos, precompromisos | Sí (compromiso + monto) |
-| Devengo–pago | Facturas, CLC, pagos parciales | Sí |
+| Devengo–pago | Facturas, CLC, pagos parciales; **también** modo pago directo (configurable) | Sí (ambos modos; prevalente a decidir después) |
 | Expediente | Adjuntar PDF/XML por movimiento | Sí (adjuntos locales/mock) |
 | Reportes | Analítico por partida, por momento, por proveedor | Sí (export CSV/Excel mock) |
 | Usuarios/roles | Capturista, autorizador, consulta, admin | Fase 2 (mock de roles en front) |
@@ -105,6 +105,13 @@ Bloque 1 (partida / clave)
 ```
 
 Siempre debe verse en cabecera o panel de totales: **Autorizado / Modificado / Comprometido / Devengado / Ejercido / Pagado / Disponible**.
+
+### 2.5 Decisiones de dominio cerradas (2026-08-27)
+
+| ID | Decisión | Acuerdo |
+|----|----------|---------|
+| D4 | Clave presupuestal | **Estructura CONAC** (segmentos clasificadores), no código interno suelto. |
+| D2 | Pago con CLC vs pago directo | **Ambos modos** disponibles desde el MVP (configurables). Más adelante se consultará cuál prevalece como default operativo; hasta entonces ninguno se elimina. |
 
 ---
 
@@ -218,6 +225,19 @@ Cuando exista copia de solo lectura:
 - [ ] Convención de logs y errores API.
 - [ ] Política CORS y orígenes permitidos (añadir origen SGP).
 
+### 5.5 Intento de consulta `D:\CODE\Sistema_Gestion_Oficios` (2026-08-27)
+
+| Comprobación | Resultado |
+|--------------|-----------|
+| Ruta Windows `D:\CODE\Sistema_Gestion_Oficios` | No resoluble en el contenedor cloud |
+| Montajes `/mnt/d`, `/d`, CIFS/SMB hacia CODE | No presentes |
+| Copia bajo `/workspace` u home del agente | No encontrada |
+| Repos públicos del owner con ese nombre exacto | No localizado como fuente sustituta |
+
+**Conclusión:** no hay contexto técnico de Oficios (stack, puertos, auth, layout) hasta que el usuario exponga la carpeta en solo lectura (agente local, zip, o pegado de `docker-compose` / `.env.example` / README). **No se ha modificado ni intentado escribir** en Oficios.
+
+**Acción pedida al usuario:** ver solicitud de setup del entorno (montar/adjuntar Oficios).
+
 ---
 
 ## 6. Arquitectura y flujo UI
@@ -301,14 +321,22 @@ Sistema_Gestion_Presupuestal/
 
 #### `PartidaPresupuestal` (Bloque 1)
 
+La **clave** sigue estructura **CONAC** (armonización presupuestal). Se almacena la clave completa **y** sus segmentos para filtros/reportes. Longitudes exactas por segmento se parametrizan por entidad (plantilla editable); el MVP trae una plantilla típica documentada abajo.
+
 | Campo | Tipo | Visible B1 | Editable | Notas |
 |-------|------|------------|----------|-------|
 | id | uuid | no | — | PK |
 | ejercicioId | uuid | filtro | no | |
-| clave | string | sí | sí | Clave presupuestal / código interno |
+| claveCompleta | string | sí (columna Clave) | sí | Concatenación CONAC validada |
+| segReramo / segUR | string | opcional columnas | sí | Clasificación administrativa (ajustar nombres a plantilla de la entidad) |
+| segFuncion / segSubfuncion / segActividad | string | opcional | sí | Clasificación funcional |
+| segPrograma / segProyecto | string | opcional | sí | Programática (si aplica) |
+| segObjetoGasto | string | sí recomendado | sí | Capítulo/concepto/partida genérica-específica |
+| segTipoGasto | string | opcional | sí | |
+| segFuenteFinanciamiento | string | sí | sí | |
+| segEntidadFederativa / segRegional | string | opcional | sí | Geográfica si aplica |
 | nombre | string | sí | sí | Descripción de la partida |
-| unidadResponsable | string | sí | sí | UR / área |
-| fuenteFinanciamiento | string | sí | sí | Opcional MVP |
+| unidadResponsable | string | sí | sí | UR / área (puede derivarse del segmento UR) |
 | presupuestoAutorizado | decimal(14,2) | **sí (núcleo)** | sí | Techo inicial |
 | ampliaciones | decimal(14,2) | sí | vía adecuaciones | Default 0 |
 | reducciones | decimal(14,2) | sí | vía adecuaciones | Default 0 |
@@ -321,6 +349,10 @@ Sistema_Gestion_Presupuestal/
 | porcentajeEjercido | number | sí | calculado | pagado/modificado×100 |
 | estatus | enum | sí | sí | activa / congelada / cerrada |
 | notas | string | opcional | sí | |
+
+**UI de captura de clave CONAC:** editor por segmentos (inputs encadenados) + vista previa `claveCompleta`; rechazo si falta segmento obligatorio de la plantilla activa.
+
+**Plantilla CONAC MVP (ajustable, no hardcode cerrada en lógica de negocio):** archivo de config `catalogos/plantilla_clave_conac.json` (relativo al repo) con lista ordenada de segmentos `{ id, etiqueta, longitud, obligatorio, catalogoRef? }`. El código **descubre** la plantilla; no asume un único layout fijo sin config.
 
 #### `Compromiso` (Bloque 2)
 
@@ -349,7 +381,8 @@ Sistema_Gestion_Presupuestal/
 | compromisoId | uuid | | FK → B2 |
 | partidaId | uuid | denormalizado | Facilita reportes |
 | folioDocumento | string | Folio | Factura / CLC / pago |
-| tipoDocumento | enum | Tipo | factura, recepcion, clc, pago, nota_credito |
+| tipoDocumento | enum | Tipo | factura, recepcion, clc, pago, pago_directo, nota_credito |
+| modoRegistro | enum | Modo | `cadena_clc` \| `pago_directo` (ver §7.2.1) |
 | fecha | date | Fecha | |
 | conceptoDetalle | string | Concepto | |
 | montoDevengado | decimal | **Devengado** | 0 si no aplica |
@@ -361,6 +394,15 @@ Sistema_Gestion_Presupuestal/
 | adjuntos | list | iconos | PDF/XML mock |
 | capturadoPor | string | auditoría UI | |
 
+#### `ConfiguracionEjecucion` (global / por ejercicio)
+
+| Campo | Tipo | Default MVP | Notas |
+|-------|------|-------------|-------|
+| modosPagoHabilitados | list | `["cadena_clc","pago_directo"]` | Ambos activos hasta decisión posterior |
+| modoPagoPredeterminado | enum | `cadena_clc` | Default UI; no elimina el otro modo |
+| permitirPagoDirecto | bool | `true` | Atajo; debe reflejar la lista anterior |
+| plantillaClaveConacRef | string | ruta relativa config | |
+
 ### 7.2 Reglas de cálculo (cliente y servidor deben coincidir)
 
 ```text
@@ -371,13 +413,28 @@ disponible     = modificado - sum(compromisos.vigentes.montoComprometido)
 
 sumas B1       = agregados desde B2/B3 hijos
 validación     = al crear/editar compromiso: monto <= disponible + monto_previo_si_edicion
-validación B3  = devengado acumulado <= comprometido (+ tolerancia 0.01)
-               ejercido acumulado <= devengado (+ 0.01)
-               pagado acumulado <= ejercido (+ 0.01)
 ```
 
-**Decisión abierta (cerrar antes de backend):**  
-¿Se permite **pago directo** sin pasar por CLC (ejercido = pagado en un solo paso)? Propuesta MVP: **sí**, con un tipo de movimiento “pago_directo” que llena las tres columnas en cascada o solo pagado según configuración `permitirPagoDirecto: true`.
+#### 7.2.1 Modos de registro en Bloque 3 (ambos habilitados)
+
+**Acuerdo (D2):** implementar **los dos** modos; más adelante se consultará cuál prevalece como default institucional. Hasta entonces, el usuario elige el modo al capturar (y hay default UI = `cadena_clc`).
+
+| Modo | Flujo | Validaciones |
+|------|-------|--------------|
+| `cadena_clc` (estricto) | Factura/recepción (devengado) → CLC (ejercido) → pago (pagado), con pasos parciales permitidos | `devengado ≤ comprometido`; `ejercido ≤ devengado`; `pagado ≤ ejercido` (±0.01) |
+| `pago_directo` | Un movimiento puede registrar pago sin CLC previa; al autorizar, el sistema **refleja** montos en cascada según política de asiento | Política MVP: al registrar `pago_directo` por monto M, se imputa `devengado+=M`, `ejercido+=M`, `pagado+=M` en el mismo documento (o campos explícitos iguales), sin superar el saldo del compromiso |
+
+Reglas UI:
+
+- Selector **Modo de registro** en el formulario de B3 (y badge en la fila).
+- Si `permitirPagoDirecto=false` en config futura, ocultar/deshabilitar el modo (flag listo; **hoy ambos on**).
+- Reportes deben poder filtrar por `modoRegistro` para comparar uso de cada vía (ayuda a decidir cuál prevalece).
+
+Error adicional:
+
+| Código | Caso | Mensaje UI |
+|--------|------|------------|
+| SGP-006 | Modo deshabilitado en config | “Este modo de registro no está habilitado.” |
 
 ### 7.3 Contratos de error (fase 2; simular en UI fase 1)
 
@@ -388,6 +445,7 @@ validación B3  = devengado acumulado <= comprometido (+ tolerancia 0.01)
 | SGP-003 | Pago > ejercido | “El pagado supera el ejercido.” |
 | SGP-004 | Partida congelada | “La partida no admite nuevos movimientos.” |
 | SGP-005 | Ejercicio cerrado | “El ejercicio fiscal está cerrado.” |
+| SGP-006 | Modo de pago deshabilitado | “Este modo de registro no está habilitado.” |
 
 ---
 
@@ -406,18 +464,21 @@ validación B3  = devengado acumulado <= comprometido (+ tolerancia 0.01)
 
 #### Bloque 1 — columnas sugeridas (orden)
 
-1. Clave  
+1. Clave completa CONAC  
 2. Nombre / concepto de partida  
-3. Unidad responsable  
-4. **Presupuesto autorizado** (núcleo)  
-5. Ampliaciones  
-6. Reducciones  
-7. Modificado (calc)  
-8. Comprometido (calc)  
-9. Disponible (calc, resaltar en rojo si < 0 o < umbral)  
-10. % pagado  
-11. Estatus  
+3. UR (segmento / etiqueta)  
+4. Objeto del gasto (segmento)  
+5. Fuente de financiamiento  
+6. **Presupuesto autorizado** (núcleo)  
+7. Ampliaciones  
+8. Reducciones  
+9. Modificado (calc)  
+10. Comprometido (calc)  
+11. Disponible (calc, resaltar en rojo si < 0 o < umbral)  
+12. % pagado  
+13. Estatus  
 
+*(Columnas de segmentos adicionales: ocultables/configurables; no saturar la vista por defecto.)*
 #### Bloque 2 — columnas sugeridas
 
 1. Folio compromiso (**Compromiso**)  
@@ -436,13 +497,14 @@ validación B3  = devengado acumulado <= comprometido (+ tolerancia 0.01)
 1. Fecha  
 2. Folio documento  
 3. Tipo  
-4. Concepto detalle  
-5. **Devengado**  
-6. **Ejercido**  
-7. **Pagado**  
-8. Forma de pago  
-9. Adjuntos  
-10. Estatus  
+4. **Modo** (`cadena_clc` / `pago_directo`)  
+5. Concepto detalle  
+6. **Devengado**  
+7. **Ejercido**  
+8. **Pagado**  
+9. Forma de pago  
+10. Adjuntos  
+11. Estatus  
 
 ### 8.2 Pantallas secundarias (fase 1 mock)
 
@@ -495,6 +557,8 @@ Criterio: al abrir la app, en ≤ 3 clics se ve la cascada B1→B2→B3 con tota
 - [ ] Puerto de desarrollo **no** coincide con el de Oficios (tabla sección 5.3 completada).
 - [ ] Tres bloques visibles; selección B1 filtra B2; selección B2 filtra B3.
 - [ ] Columna Presupuesto Autorizado en B1; Compromiso + Comprometido en B2; Devengado/Ejercido/Pagado en B3.
+- [ ] Captura de **clave CONAC por segmentos** + `claveCompleta` validada contra plantilla JSON relativa.
+- [ ] Ambos modos de registro en B3 (`cadena_clc` y `pago_directo`) operativos; default UI `cadena_clc`.
 - [ ] Totales y disponible se recalculan al editar mocks.
 - [ ] Intento de compromiso > disponible muestra error SGP-001 en UI.
 - [ ] Alta/edición/anulación de partida, compromiso y movimiento desde la UI.
@@ -527,21 +591,23 @@ Criterio: al abrir la app, en ≤ 3 clics se ve la cascada B1→B2→B3 con tota
   - [ ] `.env.example` con `VITE_DEV_PORT` / proxy
   - [ ] ESLint/Prettier según convención Oficios si aplica
 - [ ] Dominio
-  - [ ] `types.ts` con entidades §7.1
+  - [ ] `types.ts` con entidades §7.1 (incl. segmentos CONAC y `modoRegistro`)
   - [ ] `calculations.ts` con pruebas unitarias de disponible y cascada
-  - [ ] `validators.ts` con SGP-001…005
-- [ ] Mock seed §9
-- [ ] Layout shell (inspirado en Oficios, marca SGP)
+  - [ ] `validators.ts` con SGP-001…006
+  - [ ] Plantilla `catalogos/plantilla_clave_conac.json` (relativa) + parser tolerante
+  - [ ] Config mock `modosPagoHabilitados` con ambos modos
+- [ ] Mock seed §9 (incluir al menos un movimiento `cadena_clc` y uno `pago_directo`)
+- [ ] Layout shell (inspirado en Oficios cuando esté disponible, marca SGP)
 - [ ] `BudgetTotalsBar`
-- [ ] `BlockAuthorized` + selección
+- [ ] `BlockAuthorized` + selección + editor clave CONAC
 - [ ] `BlockCommitments` + filtro por partida
-- [ ] `BlockExecution` + filtro por compromiso
+- [ ] `BlockExecution` + filtro por compromiso + selector de modo
 - [ ] Splitters / alturas
 - [ ] Formularios modal crear/editar
 - [ ] Anulación con confirmación
-- [ ] Filtros globales
+- [ ] Filtros globales (incl. filtro por modo de registro en reportes)
 - [ ] Export CSV
-- [ ] Página catálogos mínima
+- [ ] Página catálogos mínima (incl. segmentos/catálogos CONAC mock)
 - [ ] Página reportes mínima (tabla + export)
 - [ ] Prueba manual E2E del flujo semilla (guion §12)
 - [ ] Ajustes de UX tras revisión de columnas con el usuario
@@ -571,8 +637,10 @@ Criterio: al abrir la app, en ≤ 3 clics se ve la cascada B1→B2→B3 con tota
 4. Seleccionar C-001 → ver factura/CLC/pago parcial.  
 5. Intentar nuevo compromiso de $70,000 → debe fallar (disponible 60,000).  
 6. Crear compromiso $5,000 → disponible baja a 55,000.  
-7. Registrar pago que exceda ejercido → error.  
-8. Exportar CSV y abrir en hoja de cálculo.
+7. En modo `cadena_clc`, registrar pago que exceda ejercido → error.  
+8. En modo `pago_directo`, registrar pago M y verificar que Devengado/Ejercido/Pagado reflejan M sin CLC previa.  
+9. Abrir editor de clave CONAC: segmentos incompletos → rechazo; completos → `claveCompleta` coherente.  
+10. Exportar CSV y abrir en hoja de cálculo.
 
 ### Pruebas automáticas sugeridas
 
@@ -599,23 +667,33 @@ Criterio: al abrir la app, en ≤ 3 clics se ve la cascada B1→B2→B3 con tota
 
 | Riesgo | Impacto | Mitigación |
 |--------|---------|------------|
-| Oficios no consultado aún | Colisión de puertos / stack divergente | Completar §5.3 antes de Docker en servidor compartido |
+| Oficios no consultado aún (ruta `D:\CODE\...` inaccesible en cloud) | Colisión de puertos / stack divergente | §5.5 + exponer Oficios en solo lectura |
 | Ambigüedad “Compromiso” vs “Comprometido” | Columnas confusas | Folio = Compromiso; monto = Comprometido (§7.1) |
-| Alcance CONAC creep | Retraso | No-objetivos §1 y fase 3 |
+| Alcance CONAC creep (estados financieros oficiales) | Retraso | Clave CONAC sí; pólizas/estados oficiales fuera de MVP (§1) |
+| Dos modos de pago simultáneos | Complejidad UX / auditoría | Ambos on + default `cadena_clc` + filtro reportes (§7.2.1); prevalente pendiente |
 | Edición tipo Excel compleja | UX incompleta | Empezar con selección + modal; inline solo montos clave |
 | Doble fuente de verdad front/back | Inconsistencias | Misma lib de reglas o contratos compartidos en monorepo |
 
 ---
 
-## 15. Decisiones pendientes (máx. foco)
+## 15. Decisiones: cerradas y pendientes
+
+### Cerradas (2026-08-27)
+
+| # | Decisión | Acuerdo |
+|---|----------|---------|
+| D4 | Clave presupuestal | **CONAC** por segmentos + `claveCompleta`; plantilla JSON relativa configurable |
+| D2 | Pago CLC vs directo | **Ambos modos** habilitados; default UI `cadena_clc`; prevalente institucional **pendiente de consulta posterior** |
+
+### Pendientes
 
 | # | Decisión | Opciones | Criterio de cierre |
 |---|----------|----------|--------------------|
-| D1 | Stack exacto | Espejo Oficios vs provisional §5.2 | Tras lectura Oficios |
-| D2 | ¿Pago directo sin CLC? | Sí / No | Preferencia operativa del usuario |
+| D1 | Stack exacto | Espejo Oficios vs provisional §5.2 | Tras lectura Oficios (§5.5) |
+| D2b | Modo de pago **prevalente** (default institucional definitivo) | `cadena_clc` / `pago_directo` / seguir dual | Consulta operativa posterior; no quitar el otro modo sin acuerdo |
 | D3 | Fórmula de disponible | modificado−comprometido vs otras | Contador/área usuaria |
-| D4 | ¿Clave presupuestal CONAC completa o código interno simple? | Completa / simple MVP | Si no hay clasificadores listos → simple |
 | D5 | ¿Auth compartida SSO con Oficios o login separado? | Separado MVP / SSO después | Seguridad y operación |
+| D6 | Longitudes/orden exactos de segmentos CONAC de la entidad | Plantilla MVP vs oficial de la dependencia | Entregar catálogo real o confirmar plantilla provisional |
 
 ---
 
@@ -640,11 +718,11 @@ Criterio: al abrir la app, en ≤ 3 clics se ve la cascada B1→B2→B3 con tota
 - [x] Criterios de aceptación medibles  
 - [x] Orden de implementación anidado  
 - [x] Verificación  
-- [x] Riesgos y decisiones abiertas  
-- [ ] Puertos reales de Oficios inventariados (bloqueante §5.3)  
+- [x] Riesgos y decisiones (D2/D4 cerradas; Oficios/D1 pendientes)  
+- [ ] Puertos reales de Oficios inventariados (bloqueante §5.3 / §5.5)  
 
 ---
 
 ## 17. Resumen ejecutivo para el chat / stakeholders
 
-El **Sistema de Gestión Presupuestal** se diseñará como vista maestra de **tres tablas en cascada** alineadas a los momentos del gasto (autorizado → comprometido → devengado/ejercido/pagado), primero en **frontend con datos mock** para afinar columnas y UX, y después backend. Coexistirá con Oficios sin modificarlo, usando puertos y recursos distintos. La incubadora entrega únicamente este plan; la implementación ocurre en el workspace de producto tras contrastar Oficios en el equipo local.
+El **Sistema de Gestión Presupuestal** usa tres tablas en cascada (autorizado → compromiso → detalle de gasto), **clave CONAC por segmentos**, y **dos modos de pago** (`cadena_clc` y `pago_directo`) hasta definir cuál prevalece. Frontend mock primero; backend después. Oficios es solo referencia: la ruta `D:\CODE\Sistema_Gestion_Oficios` **no es legible desde este agente cloud**, así que stack/puertos siguen provisionales. Implementación de código: fuera de incubadora.
